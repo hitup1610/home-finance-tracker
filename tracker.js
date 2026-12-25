@@ -569,25 +569,27 @@ function showLoadingOverlay(show, message) {
         overlay.id = 'app-loading-overlay';
         overlay.style.cssText = `
             position: fixed; inset: 0; z-index: 9999;
-            background: rgba(10,12,24,0.92);
+            background: rgba(246, 247, 251, 0.94);
             display: flex; flex-direction: column;
             align-items: center; justify-content: center;
-            font-family: 'Outfit', sans-serif; color: #fff;
+            font-family: 'Noto Sans Gujarati', 'Inter', sans-serif; color: #111827;
             backdrop-filter: blur(6px);
-            transition: opacity 0.4s ease;
+            transition: opacity 0.3s ease;
         `;
         overlay.innerHTML = `
-            <div style="text-align:center;">
-                <div style="font-size:48px; margin-bottom:16px;">📊</div>
-                <div id="app-loading-msg" style="font-size:18px; font-weight:600; margin-bottom:12px;"></div>
-                <div style="width:200px; height:4px; background:rgba(255,255,255,0.15); border-radius:4px; overflow:hidden; margin:0 auto;">
-                    <div style="height:100%; background:linear-gradient(90deg,#6366f1,#8b5cf6); border-radius:4px; animation: loadbar 2s ease-in-out infinite;"></div>
+            <div style="text-align:center; background:#FFFFFF; border:1px solid #E5E7EB; border-radius:16px; padding:32px 36px; box-shadow:0 8px 24px rgba(17,24,39,0.08);">
+                <div style="width:48px; height:48px; border-radius:12px; background:#EFF6FF; color:#2563EB; display:inline-flex; align-items:center; justify-content:center; font-size:22px; margin-bottom:14px;">
+                    <i class="fa-solid fa-wallet"></i>
                 </div>
-                <p style="margin-top:14px; font-size:13px; color:rgba(255,255,255,0.5);">Google Sheet સાથે જોડાઈ રહ્યા છીએ...</p>
+                <div id="app-loading-msg" style="font-size:15.5px; font-weight:600; color:#111827; margin-bottom:14px;"></div>
+                <div style="width:210px; height:4px; background:#E5E7EB; border-radius:99px; overflow:hidden; margin:0 auto;">
+                    <div style="height:100%; background:#2563EB; border-radius:99px; animation: loadbar 1.8s ease-in-out infinite;"></div>
+                </div>
+                <p style="margin:12px 0 0; font-size:12.5px; color:#6B7280;">Google Sheet સાથે જોડાઈ રહ્યા છીએ...</p>
             </div>
             <style>
                 @keyframes loadbar {
-                    0%{width:0%} 50%{width:80%} 100%{width:100%}
+                    0%{width:0%} 50%{width:78%} 100%{width:100%}
                 }
             </style>
         `;
@@ -655,21 +657,21 @@ function scheduleAutoSync(immediate = false) {
 
 // Show sync status indicator
 function showSyncStatus(status) {
-    let indicator = document.getElementById('auto-sync-indicator');
+    const indicator = document.getElementById('auto-sync-indicator');
+    const label = document.getElementById('auto-sync-label');
     if (!indicator) return;
+    indicator.classList.remove('pending', 'error');
     if (status === 'pending') {
+        indicator.classList.add('pending');
         indicator.title = appState.lang === 'gu' ? 'Google Sheet માં સેવ કરવામાં આવી રહ્યું છે...' : 'Saving to Google Sheet...';
-        indicator.style.background = '#f59e0b'; // amber = pending
-        indicator.style.display = 'block';
+        if (label) label.textContent = appState.lang === 'gu' ? 'સેવ...' : 'Saving...';
     } else if (status === 'success') {
         indicator.title = appState.lang === 'gu' ? 'Google Sheet માં સેવ થઈ ગયું ✓' : 'Synced to Google Sheet ✓';
-        indicator.style.background = '#22c55e'; // green = success
-        indicator.style.display = 'block';
-        setTimeout(() => { if (indicator) indicator.style.display = 'none'; }, 3000);
+        if (label) label.textContent = appState.lang === 'gu' ? 'Synced' : 'Synced';
     } else if (status === 'error') {
+        indicator.classList.add('error');
         indicator.title = appState.lang === 'gu' ? 'Google Sheet sync ભૂલ' : 'Google Sheet sync error';
-        indicator.style.background = '#ef4444'; // red = error
-        indicator.style.display = 'block';
+        if (label) label.textContent = appState.lang === 'gu' ? 'ભૂલ' : 'Error';
     }
 }
 
@@ -738,6 +740,12 @@ function setLanguage(lang, save = true) {
         }
     });
     
+    // Update topbar month pill in IST
+    const dateBadge = document.getElementById("current-date-display");
+    if (dateBadge) {
+        dateBadge.textContent = formatDisplayMonth(getCurrentFilterMonth());
+    }
+
     // Refresh the currently active view to update dynamic translations
     const activeTab = document.querySelector(".menu-item.active")?.getAttribute("data-tab") || "dashboard";
     renderView(activeTab);
@@ -894,12 +902,72 @@ function renderDashboard() {
         .filter(h => h.depositStatus === "paid")
         .reduce((sum, h) => sum + h.depositAmount, 0);
 
-    // Update UI numbers
-    document.getElementById("dashboard-income-amt").textContent = `₹${totalIncome}`;
-    document.getElementById("dashboard-expense-amt").textContent = `₹${totalExpense}`;
-    document.getElementById("dashboard-rent-rec-amt").textContent = `₹${rentReceived}`;
-    document.getElementById("dashboard-rent-pend-amt").textContent = `₹${rentPending}`;
-    document.getElementById("dashboard-deposit-amt").textContent = `₹${totalDeposits}`;
+    // Update UI numbers with Indian comma formatting (e.g., ₹1,12,000)
+    document.getElementById("dashboard-income-amt").textContent = `₹${Math.round(totalIncome).toLocaleString('en-IN')}`;
+    document.getElementById("dashboard-expense-amt").textContent = `₹${Math.round(totalExpense).toLocaleString('en-IN')}`;
+    document.getElementById("dashboard-rent-rec-amt").textContent = `₹${Math.round(rentReceived).toLocaleString('en-IN')}`;
+    document.getElementById("dashboard-rent-pend-amt").textContent = `₹${Math.round(rentPending).toLocaleString('en-IN')}`;
+    document.getElementById("dashboard-deposit-amt").textContent = `₹${Math.round(totalDeposits).toLocaleString('en-IN')}`;
+
+    const occupiedHouses = appState.houses.filter(h => h.status === "occupied");
+    const paidHouseIds = new Set(appState.rentPayments.filter(p => p.monthYear === currentMonth && p.status === "paid").map(p => Number(p.houseId)));
+    const rentCountEl = document.getElementById("dashboard-rent-count");
+    if (rentCountEl) {
+        rentCountEl.textContent = appState.lang === "gu"
+            ? `${occupiedHouses.length} માંથી ${paidHouseIds.size} મકાન મળ્યું`
+            : `${paidHouseIds.size} of ${occupiedHouses.length} houses paid`;
+    }
+    const netEl = document.getElementById("dashboard-net-savings");
+    if (netEl) {
+        const net = Math.round(totalIncome - totalExpense);
+        netEl.textContent = `${net >= 0 ? '+' : '-'}₹${Math.abs(net).toLocaleString('en-IN')}`;
+        netEl.className = net >= 0 ? "text-success" : "text-danger";
+    }
+
+    // Update topbar month pill
+    const dateBadge = document.getElementById("current-date-display");
+    if (dateBadge) {
+        dateBadge.textContent = formatDisplayMonth(currentMonth);
+    }
+
+    // Render 6-month grouped vertical bar chart (Income vs Expense)
+    const chartEl = document.getElementById("monthly-grouped-chart");
+    if (chartEl) {
+        const [curY, curM] = currentMonth.split('-').map(Number);
+        const months = [];
+        const monthsShortGu = ["જાન્યુ", "ફેબ્રુ", "માર્ચ", "એપ્રિ", "મે", "જૂન", "જુલાઈ", "ઓગ", "સપ્ટે", "ઓક્ટો", "નવે", "ડિસે"];
+        const monthsShortEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        for (let i = 5; i >= 0; i--) {
+            const d = new Date(curY, curM - 1 - i, 1);
+            const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const label = appState.lang === "gu" ? monthsShortGu[d.getMonth()] : monthsShortEn[d.getMonth()];
+            const mInc = appState.rentPayments.filter(p => p.monthYear === ym && p.status === "paid").reduce((s, p) => s + Number(p.amount || 0), 0)
+                + appState.transactions.filter(t => t.type === "income" && isCurrentMonth(t.date, ym)).reduce((s, t) => s + Number(t.amount || 0), 0);
+            const mExp = appState.milkBills.filter(b => b.monthYear === ym).reduce((s, b) => s + Number(b.amount || 0), 0)
+                + appState.torrentBills.filter(u => isCurrentMonth(u.datePaid, ym)).reduce((s, u) => s + Number(u.amount || 0), 0)
+                + appState.gasBills.filter(u => isCurrentMonth(u.datePaid, ym)).reduce((s, u) => s + Number(u.amount || 0), 0)
+                + appState.ugvclBills.filter(u => isCurrentMonth(u.datePaid, ym) && u.paidBy === "owner").reduce((s, u) => s + Number(u.amount || 0), 0)
+                + appState.propertyTaxes.filter(t => isCurrentMonth(t.datePaid, ym)).reduce((s, t) => s + Number(t.amount || 0), 0)
+                + appState.waterTaxes.filter(t => isCurrentMonth(t.datePaid, ym)).reduce((s, t) => s + Number(t.amount || 0), 0)
+                + appState.dailyExpenses.filter(de => isCurrentMonth(de.date, ym)).reduce((s, de) => s + Number(de.amount || 0), 0)
+                + appState.transactions.filter(t => t.type === "expense" && isCurrentMonth(t.date, ym)).reduce((s, t) => s + Number(t.amount || 0), 0);
+            months.push({ ym, label, inc: mInc, exp: mExp, isCurrent: ym === currentMonth });
+        }
+        const maxVal = Math.max(1000, ...months.map(m => Math.max(m.inc, m.exp)));
+        chartEl.innerHTML = months.map(m => {
+            const incPct = m.inc > 0 ? Math.max(4, Math.round((m.inc / maxVal) * 100)) : 2;
+            const expPct = m.exp > 0 ? Math.max(4, Math.round((m.exp / maxVal) * 100)) : 2;
+            return `
+                <div class="chart-month-col ${m.isCurrent ? 'current' : ''}" title="${m.label}: ₹${m.inc.toLocaleString('en-IN')} / ₹${m.exp.toLocaleString('en-IN')}">
+                    <div class="chart-bars-pair">
+                        <div class="chart-vbar income" style="height:${incPct}%;"></div>
+                        <div class="chart-vbar expense" style="height:${expPct}%;"></div>
+                    </div>
+                    <span class="chart-month-label">${m.label}</span>
+                </div>
+            `;
+        }).join('');
+    }
 
     // Render simple HTML-based progress bars for visual graphs (Income vs Expense)
     const totalFinancePool = totalIncome + totalExpense;
@@ -1264,20 +1332,21 @@ function renderTaxes() {
 
             panel.innerHTML = `
                 <div class="panel-header" style="align-items: flex-start; gap: 10px; flex-wrap: wrap;">
-                    <div>
-                        <div class="panel-title" style="font-size: 15px;">
-                            <i class="fa-solid fa-house text-orange"></i>
-                            <span>${h.name}</span>
-                        </div>
-                        <div class="text-muted" style="font-size: 12px; margin-top: 4px;">
-                            ${TRANSLATIONS[lang].thTenament}: <code>${h.tenamentNo || "-"}</code>
-                            &nbsp;|&nbsp;
-                            ${lang === "gu" ? "કુલ:" : "Total:"} <strong>₹${totalHouseTax}</strong>
+                    <div style="display: flex; align-items: flex-start; gap: 11px;">
+                        <span class="panel-icon-badge blue"><i class="fa-solid fa-house"></i></span>
+                        <div>
+                            <div class="panel-title" style="font-size: 15px;">${h.name}</div>
+                            <div class="text-muted" style="font-size: 12px; margin-top: 2px;">
+                                ${TRANSLATIONS[lang].thTenament}: <code>${h.tenamentNo || "-"}</code>
+                            </div>
                         </div>
                     </div>
-                    <button class="btn btn-primary btn-sm" onclick="openAddPropTaxModal(${Number(h.id)})">
-                        <i class="fa-solid fa-plus"></i> ${lang === "gu" ? "ઉમેરો" : "Add"}
-                    </button>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="pill-total">${lang === "gu" ? "કુલ:" : "Total Paid:"} ₹${totalHouseTax.toLocaleString('en-IN')}</span>
+                        <button class="btn btn-outline btn-sm" onclick="openAddPropTaxModal(${Number(h.id)})">
+                            <i class="fa-solid fa-plus"></i> ${lang === "gu" ? "ઉમેરો" : "Add"}
+                        </button>
+                    </div>
                 </div>
                 <div class="table-responsive">
                     <table class="data-table">
@@ -1415,6 +1484,9 @@ function renderUtilities() {
                 torrentBody.appendChild(row);
             });
         }
+        const torrentTotal = sortedTorrents.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+        const torrentTotalEl = document.getElementById("torrent-total-amt");
+        if (torrentTotalEl) torrentTotalEl.textContent = `₹${Math.round(torrentTotal).toLocaleString('en-IN')}`;
     }
 
     // 2. Gujarat Gas Bills (533/1 Gandhinagar)
@@ -1447,6 +1519,9 @@ function renderUtilities() {
                 gasBody.appendChild(row);
             });
         }
+        const gasTotal = sortedGas.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+        const gasTotalEl = document.getElementById("gas-total-amt");
+        if (gasTotalEl) gasTotalEl.textContent = `₹${Math.round(gasTotal).toLocaleString('en-IN')}`;
     }
 
     // Preserve UGVCL rendering if table exists (hidden/removed from UI, data untouched in appState & Google Sheet)
@@ -1825,7 +1900,7 @@ function renderBackupSettings() {
     
     appState.houses.forEach(h => {
         const item = document.createElement("div");
-        item.style.backgroundColor = "rgba(255,255,255,0.01)";
+        item.style.backgroundColor = "#F9FAFB";
         item.style.padding = "16px";
         item.style.borderRadius = "var(--border-radius-md)";
         item.style.border = "1px solid var(--border-color)";
