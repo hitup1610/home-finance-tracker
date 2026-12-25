@@ -438,24 +438,22 @@
                     </div>
                 </div>
 
-                <!-- Split Layout: 533/1 Bills vs Kolavada UGVCL Bills -->
+                <!-- Split Layout: Torrent Power Bills vs Gujarat Gas Bills (533/1 Gandhinagar) -->
                 <div class="overview-layout utilities-grid">
                     
-                    <!-- 533/1 Accounts (Torrent ID: 1007968 / Gas ID: 500000270187) -->
+                    <!-- 1. Torrent Power Bills (533/1 ID: 1007968) -->
                     <div class="dashboard-panel">
                         <div class="panel-header">
-                            <span class="panel-title" data-i18n="torrentGasTitle" style="font-size: 15px;">૧. ૫૩૩/૧ ગાંધીનગર (Torrent & Gas)</span>
-                            <div style="display: flex; gap: 8px;">
-                                <button class="btn btn-primary btn-sm" onclick="openAddTorrentModal()">+ Torrent</button>
-                                <button class="btn btn-outline btn-sm" onclick="openAddGasModal()" style="border-color: var(--color-warning); color: var(--color-warning);">+ Gas</button>
-                            </div>
+                            <span class="panel-title" data-i18n="torrentTitle" style="font-size: 15px;">૧. ૫૩૩/૧ ગાંધીનગર - Torrent Power બિલ</span>
+                            <button class="btn btn-primary btn-sm" onclick="openAddTorrentModal()">
+                                <i class="fa-solid fa-plus"></i> <span data-i18n="addTorrentBtn">Torrent બિલ ઉમેરો</span>
+                            </button>
                         </div>
                         <div class="table-responsive">
                             <table class="data-table">
                                 <thead>
                                     <tr>
-                                        <th data-i18n="billType">પ્રકાર</th>
-                                        <th data-i18n="thConsumer">ગ્રાહક નં.</th>
+                                        <th data-i18n="thConsumer">કન્ઝ્યુમર નં.</th>
                                         <th data-i18n="billPeriod">ગાળો</th>
                                         <th data-i18n="thAmount">રકમ</th>
                                         <th data-i18n="thDate">તારીખ</th>
@@ -470,29 +468,27 @@
                         </div>
                     </div>
 
-                    <!-- Kolavada UGVCL Light Bills (Auto maps IDs, Paid by Tenants) -->
+                    <!-- 2. Gujarat Gas Bills (533/1 ID: 500000270187) -->
                     <div class="dashboard-panel">
                         <div class="panel-header">
-                            <span class="panel-title" data-i18n="ugvclTitle" style="font-size: 15px;">૨. કોલાવડા UGVCL લાઈટ બિલ (ભાડુઆતો ભરે છે)</span>
-                            <button class="btn btn-primary btn-sm" onclick="openAddUgvclModal()">
-                                <i class="fa-solid fa-plus"></i> <span data-i18n="addUgvclBtn">UGVCL</span>
+                            <span class="panel-title" data-i18n="gasTitle" style="font-size: 15px;">૨. ૫૩૩/૧ ગાંધીનગર - ગુજરાત ગેસ બિલ</span>
+                            <button class="btn btn-outline btn-sm" onclick="openAddGasModal()" style="border-color: var(--color-warning); color: var(--color-warning);">
+                                <i class="fa-solid fa-plus"></i> <span data-i18n="addGasBtn">ગુજરાત ગેસ બિલ ઉમેરો</span>
                             </button>
                         </div>
                         <div class="table-responsive">
                             <table class="data-table">
                                 <thead>
                                     <tr>
-                                        <th data-i18n="thHouse">મકાન</th>
                                         <th data-i18n="thConsumer">કન્ઝ્યુમર નં.</th>
                                         <th data-i18n="billPeriod">ગાળો</th>
                                         <th data-i18n="thAmount">રકમ</th>
                                         <th data-i18n="thDate">તારીખ</th>
-                                        <th data-i18n="thPaidBy">ભરનાર</th>
                                         <th data-i18n="thNotes">નોંધ</th>
                                         <th data-i18n="thAction">એક્શન</th>
                                     </tr>
                                 </thead>
-                                <tbody id="ugvcl-table-body">
+                                <tbody id="gas-table-body">
                                     <!-- Dynamic rows -->
                                 </tbody>
                             </table>
