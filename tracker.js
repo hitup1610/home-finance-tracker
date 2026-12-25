@@ -82,6 +82,8 @@ const TRANSLATIONS = {
 
         // Utilities Page
         titleUtilities: "વીજળી અને ગેસ બિલ ચૂકવણીઓ",
+        torrentTitle: "૧. ૫૩૩/૧ ગાંધીનગર - Torrent Power બિલ",
+        gasTitle: "૨. ૫૩૩/૧ ગાંધીનગર - ગુજરાત ગેસ બિલ",
         torrentGasTitle: "૧. ૫૩૩/૧ ગાંધીનગર બિલો (Torrent & Gas)",
         ugvclTitle: "૨. કોલાવડા UGVCL લાઈટ બિલ (ભાડુઆતો ભરે છે)",
         addTorrentBtn: "Torrent બિલ ઉમેરો",
@@ -237,6 +239,8 @@ const TRANSLATIONS = {
 
         // Utilities Page
         titleUtilities: "Electricity & Gas Bill Payments",
+        torrentTitle: "1. 533/1 Gandhinagar - Torrent Power Bills",
+        gasTitle: "2. 533/1 Gandhinagar - Gujarat Gas Bills",
         torrentGasTitle: "1. 533/1 Gandhinagar Accounts (Torrent & Gas)",
         ugvclTitle: "2. Kolavada UGVCL Electricity (Paid by Tenants)",
         addTorrentBtn: "Add Torrent Bill",
@@ -417,23 +421,25 @@ async function initApp() {
             if (appState.rentPayments) {
                 appState.rentPayments.forEach(rp => {
                     if (rp.monthYear && typeof rp.monthYear === 'string') {
-                        // ISO timestamp clean
-                        const clean = rp.monthYear.split('T')[0];
+                        // ISO timestamp clean (IST timezone safe)
+                        const clean = cleanDateString(rp.monthYear);
                         // If YYYY-MM-DD, take first 7 chars → YYYY-MM
                         if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
                             rp.monthYear = clean.substring(0, 7);
                         }
                     }
+                    if (rp.datePaid) rp.datePaid = cleanDateString(rp.datePaid);
                 });
             }
             if (appState.milkBills) {
                 appState.milkBills.forEach(mb => {
                     if (mb.monthYear && typeof mb.monthYear === 'string') {
-                        const clean = mb.monthYear.split('T')[0];
+                        const clean = cleanDateString(mb.monthYear);
                         if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
                             mb.monthYear = clean.substring(0, 7);
                         }
                     }
+                    if (mb.datePaid) mb.datePaid = cleanDateString(mb.datePaid);
                 });
             }
         } catch (e) {
@@ -511,7 +517,7 @@ async function autoLoadFromGoogleSheets() {
                     });
 
                     if (key === 'houses') {
-                        validItems.forEach(h => { if (!h.date) h.date = new Date().toISOString().split('T')[0]; });
+                        validItems.forEach(h => { if (!h.date) h.date = getTodayDateString(); });
                     }
                     validItems.forEach(item => {
                         if (item.amount !== undefined) item.amount = Number(item.amount);
@@ -807,12 +813,9 @@ function renderView(viewId) {
     }
 }
 
-// Get the current selected month/year filter (defaults to current month)
+// Get the current selected month/year filter (defaults to current month in IST)
 function getCurrentFilterMonth() {
-    const today = new Date();
-    const mm = String(today.getMonth() + 1).padStart(2, '0');
-    const yyyy = today.getFullYear();
-    return `${yyyy}-${mm}`;
+    return getTodayDateString().substring(0, 7);
 }
 
 // Helper to filter dates falling in the current month
@@ -1058,8 +1061,8 @@ function renderDashboard() {
 function formatDisplayDate(dateStr) {
     if (!dateStr) return "";
     try {
-        // જો તારીખમાં સમય હોય (ISO format), તો ફક્ત તારીખનો ભાગ જ લેવો
-        const cleanDate = dateStr.split("T")[0];
+        // જો તારીખમાં સમય હોય (ISO format), તો IST પ્રમાણે સાચી તારીખ લો
+        const cleanDate = cleanDateString(dateStr);
         const parts = cleanDate.split("-");
         if (parts.length === 2) {
             const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -1079,7 +1082,7 @@ function formatDisplayDate(dateStr) {
 function formatDisplayMonth(dateStr) {
     if (!dateStr) return "";
     try {
-        const cleanDate = dateStr.split("T")[0];
+        const cleanDate = cleanDateString(dateStr);
         const parts = cleanDate.split("-");
         if (parts.length >= 2) {
             const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -1303,84 +1306,110 @@ function deleteWaterTax(id) {
     }
 }
 
-// 4. Utilities Module Logic (Torrent, Gas & UGVCL)
+// 4. Utilities Module Logic (Separate Torrent Power & Gujarat Gas tables; UGVCL data preserved)
 function renderUtilities() {
+    // 1. Torrent Power Bills (533/1 Gandhinagar)
     const torrentBody = document.getElementById("torrent-table-body");
-    torrentBody.innerHTML = "";
+    if (torrentBody) {
+        torrentBody.innerHTML = "";
+        const sortedTorrents = [...appState.torrentBills].sort((a, b) => new Date(cleanDateString(b.datePaid)) - new Date(cleanDateString(a.datePaid)));
 
-    const torrents = appState.torrentBills.map(b => ({ ...b, source: "torrent" }));
-    const gases = appState.gasBills.map(b => ({ ...b, source: "gas" }));
-    const combined533 = [...torrents, ...gases].sort((a, b) => new Date(b.datePaid) - new Date(a.datePaid));
-
-    if (combined533.length === 0) {
-        torrentBody.innerHTML = `<tr><td colspan="7" style="text-align: center;">No logs for 533/1.</td></tr>`;
-    } else {
-        combined533.forEach(b => {
-            const row = document.createElement("tr");
-            const typeText = b.source === "torrent" 
-                ? `<span class="badge-status paid">${TRANSLATIONS[appState.lang].billPower}</span>`
-                : `<span class="badge-status partial">${TRANSLATIONS[appState.lang].billGas}</span>`;
-            
-            const custNo = b.source === "torrent" 
-                ? (b.customerId || "1007968") 
-                : (b.customerNo || "500000270187");
-
-            row.innerHTML = `
-                <td>${typeText}</td>
-                <td><code>${custNo}</code></td>
-                <td>${b.period}</td>
-                <td>₹${b.amount}</td>
-                <td>${formatDisplayDate(b.datePaid)}</td>
-                <td>${b.note || ""}</td>
-                <td>
-                    <button class="btn btn-secondary btn-sm" onclick="delete533Bill('${b.id}', '${b.source}')">
-                        <i class="fa-solid fa-trash text-danger"></i>
-                    </button>
-                    <button class="btn btn-secondary btn-sm" onclick="openEdit533BillModal('${b.id}', '${b.source}')">
-                        <i class="fa-solid fa-edit text-info"></i>
-                    </button>
-                </td>
-            `;
-            torrentBody.appendChild(row);
-        });
+        if (sortedTorrents.length === 0) {
+            torrentBody.innerHTML = `<tr><td colspan="6" style="text-align: center;">${appState.lang === "gu" ? "કોઈ Torrent Power બિલ નથી." : "No Torrent Power logs."}</td></tr>`;
+        } else {
+            sortedTorrents.forEach(b => {
+                const row = document.createElement("tr");
+                const custNo = b.customerId || "1007968";
+                row.innerHTML = `
+                    <td><code>${custNo}</code></td>
+                    <td>${b.period}</td>
+                    <td><strong>₹${b.amount}</strong></td>
+                    <td>${formatDisplayDate(b.datePaid)}</td>
+                    <td>${b.note || ""}</td>
+                    <td>
+                        <button class="btn btn-secondary btn-sm" onclick="delete533Bill('${b.id}', 'torrent')">
+                            <i class="fa-solid fa-trash text-danger"></i>
+                        </button>
+                        <button class="btn btn-secondary btn-sm" onclick="openEdit533BillModal('${b.id}', 'torrent')">
+                            <i class="fa-solid fa-edit text-info"></i>
+                        </button>
+                    </td>
+                `;
+                torrentBody.appendChild(row);
+            });
+        }
     }
 
+    // 2. Gujarat Gas Bills (533/1 Gandhinagar)
+    const gasBody = document.getElementById("gas-table-body");
+    if (gasBody) {
+        gasBody.innerHTML = "";
+        const sortedGas = [...appState.gasBills].sort((a, b) => new Date(cleanDateString(b.datePaid)) - new Date(cleanDateString(a.datePaid)));
+
+        if (sortedGas.length === 0) {
+            gasBody.innerHTML = `<tr><td colspan="6" style="text-align: center;">${appState.lang === "gu" ? "કોઈ ગુજરાત ગેસ બિલ નથી." : "No Gujarat Gas logs."}</td></tr>`;
+        } else {
+            sortedGas.forEach(b => {
+                const row = document.createElement("tr");
+                const custNo = b.customerNo || "500000270187";
+                row.innerHTML = `
+                    <td><code>${custNo}</code></td>
+                    <td>${b.period}</td>
+                    <td><strong>₹${b.amount}</strong></td>
+                    <td>${formatDisplayDate(b.datePaid)}</td>
+                    <td>${b.note || ""}</td>
+                    <td>
+                        <button class="btn btn-secondary btn-sm" onclick="delete533Bill('${b.id}', 'gas')">
+                            <i class="fa-solid fa-trash text-danger"></i>
+                        </button>
+                        <button class="btn btn-secondary btn-sm" onclick="openEdit533BillModal('${b.id}', 'gas')">
+                            <i class="fa-solid fa-edit text-info"></i>
+                        </button>
+                    </td>
+                `;
+                gasBody.appendChild(row);
+            });
+        }
+    }
+
+    // Preserve UGVCL rendering if table exists (hidden/removed from UI, data untouched in appState & Google Sheet)
     const ugvclBody = document.getElementById("ugvcl-table-body");
-    ugvclBody.innerHTML = "";
+    if (ugvclBody) {
+        ugvclBody.innerHTML = "";
+        const sortedUgvcl = [...appState.ugvclBills].sort((a, b) => new Date(cleanDateString(b.datePaid)) - new Date(cleanDateString(a.datePaid)));
 
-    const sortedUgvcl = [...appState.ugvclBills].sort((a, b) => new Date(b.datePaid) - new Date(a.datePaid));
+        if (sortedUgvcl.length === 0) {
+            ugvclBody.innerHTML = `<tr><td colspan="8" style="text-align: center;">No UGVCL logs.</td></tr>`;
+        } else {
+            sortedUgvcl.forEach(u => {
+                const house = appState.houses.find(h => h.id === u.houseId);
+                const houseName = house ? house.name.split(',')[0] : `Kolavada`;
+                const row = document.createElement("tr");
 
-    if (sortedUgvcl.length === 0) {
-        ugvclBody.innerHTML = `<tr><td colspan="8" style="text-align: center;">No UGVCL logs.</td></tr>`;
-    } else {
-        sortedUgvcl.forEach(u => {
-            const house = appState.houses.find(h => h.id === u.houseId);
-            const houseName = house ? house.name.split(',')[0] : `Kolavada`;
-            const row = document.createElement("tr");
+                const paidByTag = u.paidBy === "tenant"
+                    ? `<span class="badge-status paid">${TRANSLATIONS[appState.lang].paidByTenant}</span>`
+                    : `<span class="badge-status unpaid">${TRANSLATIONS[appState.lang].paidByOwner}</span>`;
 
-            const paidByTag = u.paidBy === "tenant"
-                ? `<span class="badge-status paid">${TRANSLATIONS[appState.lang].paidByTenant}</span>`
-                : `<span class="badge-status unpaid">${TRANSLATIONS[appState.lang].paidByOwner}</span>`;
-
-            row.innerHTML = `
-                <td><strong>${houseName}</strong></td>
-                <td><code>${u.consumerNo}</code></td>
-                <td>${u.period}</td>
-                <td>₹${u.amount}</td>
-                <td>${formatDisplayDate(u.datePaid)}</td>
-                <td>${paidByTag}</td>
-                <td>${u.note || ""}</td>
-                <td>
-                    <button class="btn btn-secondary btn-sm" onclick="deleteUgvclBill('${u.id}')">
-                        <i class="fa-solid fa-trash text-danger"></i>
-                    </button>
-                    <button class="btn btn-secondary btn-sm" onclick="openEditUgvclModal('${u.id}')">
-                        <i class="fa-solid fa-edit text-info"></i>
-                    </button>
-                </td>
-            `;
-            ugvclBody.appendChild(row);
-        });
+                row.innerHTML = `
+                    <td><strong>${houseName}</strong></td>
+                    <td><code>${u.consumerNo}</code></td>
+                    <td>${u.period}</td>
+                    <td>₹${u.amount}</td>
+                    <td>${formatDisplayDate(u.datePaid)}</td>
+                    <td>${paidByTag}</td>
+                    <td>${u.note || ""}</td>
+                    <td>
+                        <button class="btn btn-secondary btn-sm" onclick="deleteUgvclBill('${u.id}')">
+                            <i class="fa-solid fa-trash text-danger"></i>
+                        </button>
+                        <button class="btn btn-secondary btn-sm" onclick="openEditUgvclModal('${u.id}')">
+                            <i class="fa-solid fa-edit text-info"></i>
+                        </button>
+                    </td>
+                `;
+                ugvclBody.appendChild(row);
+            });
+        }
     }
 }
 
@@ -1578,7 +1607,7 @@ function exportBobToExcel() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     const fileName = lang === "gu" 
         ? `બીઓબી_ખાતું_ઉપાડ_હિસ્ટ્રી_${today}.csv`
         : `BOB_Bank_Debits_History_${today}.csv`;
@@ -1596,7 +1625,7 @@ function downloadCSV(csvContent, baseName) {
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     link.setAttribute("href", url);
     link.setAttribute("download", `${baseName}_${today}.csv`);
     link.style.visibility = 'hidden';
@@ -1920,7 +1949,7 @@ async function importFromGoogleSheets() {
                         if (Array.isArray(cloudData[key])) {
                             // જો Houses લોડ કરતા હોઈએ અને તારીખ ના હોય તો આજની તારીખ સેટ કરવી
                             if (key === 'houses') {
-                                cloudData[key].forEach(h => { if (!h.date) h.date = new Date().toISOString().split('T')[0]; });
+                                cloudData[key].forEach(h => { if (!h.date) h.date = getTodayDateString(); });
                             }
                             
                             // ખાતરી કરો કે રકમ અને ID વાળા ખાના નંબર તરીકે જ રહે
@@ -2045,8 +2074,7 @@ function downloadBackup() {
     const dlAnchorElem = document.createElement('a');
     dlAnchorElem.setAttribute("href", dataStr);
     
-    const today = new Date();
-    const dStr = today.toISOString().split('T')[0];
+    const dStr = getTodayDateString();
     dlAnchorElem.setAttribute("download", `hitesh_finance_backup_${dStr}.json`);
     dlAnchorElem.click();
 }
@@ -2088,7 +2116,7 @@ function openRentPaymentModal(houseId = null) {
     document.getElementById("rent-form").reset();
     currentRentEditId = null;
     
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     document.getElementById("rent-pay-date").value = today;
     
     const filterMonth = getCurrentFilterMonth();
@@ -2173,7 +2201,7 @@ function openAddPropTaxModal() {
     const modal = document.getElementById("modal-add-proptax");
     document.getElementById("proptax-form").reset();
     currentPropTaxEditId = null;
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     document.getElementById("proptax-pay-date").value = today;
     document.getElementById("modal-add-proptax-title").textContent = TRANSLATIONS[appState.lang].modalAddPropTax;
     modal.classList.add("active");
@@ -2230,7 +2258,7 @@ function openAddWaterTaxModal() {
     currentWaterTaxEditId = null;
     document.getElementById("watertax-customer").value = "051822";
     
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     document.getElementById("watertax-pay-date").value = today;
     document.getElementById("modal-add-watertax-title").textContent = TRANSLATIONS[appState.lang].modalAddWaterTax;
     modal.classList.add("active");
@@ -2276,7 +2304,7 @@ function openAddTorrentModal() {
     document.getElementById("torrent-form").reset();
     currentTorrentEditId = null;
     document.getElementById("torrent-customer").value = "1007968";
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     document.getElementById("torrent-pay-date").value = today;
     document.getElementById("modal-add-torrent-title").textContent = TRANSLATIONS[appState.lang].modalAddTorrent;
     modal.classList.add("active");
@@ -2431,7 +2459,7 @@ function openAddGasModal() {
     document.getElementById("gas-form").reset();
     currentGasEditId = null;
     document.getElementById("gas-customer").value = "500000270187";
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     document.getElementById("gas-pay-date").value = today;
     document.getElementById("modal-add-gas-title").textContent = TRANSLATIONS[appState.lang].modalAddGas;
     modal.classList.add("active");
@@ -2476,7 +2504,7 @@ function openAddUgvclModal() {
     const modal = document.getElementById("modal-add-ugvcl");
     document.getElementById("ugvcl-form").reset();
     currentUgvclEditId = null;
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     document.getElementById("ugvcl-pay-date").value = today;
     document.getElementById("modal-add-ugvcl-title").textContent = TRANSLATIONS[appState.lang].modalAddUgvcl;
     modal.classList.add("active");
@@ -2534,7 +2562,7 @@ function openAddMilkModal() {
     document.getElementById("milk-form").reset();
     currentMilkEditId = null;
     
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     document.getElementById("milk-pay-date").value = today;
     
     const filterMonth = getCurrentFilterMonth();
@@ -2591,7 +2619,7 @@ function openAddDailyModal() {
     const modal = document.getElementById("modal-add-daily");
     document.getElementById("daily-form").reset();
     currentDailyEditId = null;
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     document.getElementById("daily-date").value = today;
     document.getElementById("modal-add-daily-title").textContent = TRANSLATIONS[appState.lang].modalAddDaily;
     modal.classList.add("active");
@@ -2636,7 +2664,7 @@ function openAddBobModal() {
     const modal = document.getElementById("modal-add-bob");
     document.getElementById("bob-form").reset();
     currentBobEditId = null;
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayDateString();
     document.getElementById("bob-date").value = today;
     document.getElementById("modal-add-bob-title").textContent = TRANSLATIONS[appState.lang].modalAddBob;
     modal.classList.add("active");
@@ -2727,12 +2755,41 @@ function closeModal(modalId) {
     document.getElementById(modalId).classList.remove("active");
 }
 
-// Helper function to clean date strings from ISO format to YYYY-MM-DD
+// Helper function to get today's date in IST (Asia/Kolkata) as YYYY-MM-DD
+function getTodayDateString() {
+    return cleanDateString(new Date().toISOString());
+}
+
+// Helper function to clean date strings from ISO format to YYYY-MM-DD in IST (Asia/Kolkata)
+// Google Sheets stores dates at midnight IST, which serializes as previous day T18:30:00.000Z in UTC.
 function cleanDateString(dateStr) {
-    if (typeof dateStr === 'string' && dateStr.includes('T')) {
-        return dateStr.split('T')[0];
+    if (!dateStr) return "";
+    if (dateStr instanceof Date) {
+        if (isNaN(dateStr.getTime())) return "";
+        dateStr = dateStr.toISOString();
     }
-    return dateStr;
+    const str = String(dateStr).trim();
+    if (!str) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str) || /^\d{4}-\d{2}$/.test(str)) {
+        return str;
+    }
+    if (str.includes('T')) {
+        const d = new Date(str);
+        if (!isNaN(d.getTime())) {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Kolkata',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(d);
+            const year = parts.find(p => p.type === 'year').value.padStart(4, '0');
+            const month = parts.find(p => p.type === 'month').value.padStart(2, '0');
+            const day = parts.find(p => p.type === 'day').value.padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+        return str.split('T')[0];
+    }
+    return str;
 }
 
 // Parse formatted month string (e.g., "મે 2026" or "May 2026" or "2026-05-31") back to "YYYY-MM"
@@ -2740,6 +2797,11 @@ function parseFormattedMonth(displayStr) {
     if (!displayStr) return "";
     displayStr = String(displayStr).trim();
     
+    // Case 0: ISO timestamp (convert using IST first so May 1 midnight IST isn't shifted to April)
+    if (displayStr.includes('T')) {
+        displayStr = cleanDateString(displayStr);
+    }
+
     // Case 1: Standard YYYY-MM-DD or YYYY-MM
     if (/^\d{4}-\d{2}/.test(displayStr)) {
         return displayStr.substring(0, 7);
