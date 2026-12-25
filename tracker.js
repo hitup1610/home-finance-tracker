@@ -71,7 +71,7 @@ const TRANSLATIONS = {
 
         // Taxes & Vero Screen
         titleTaxes: "મકાન વેરા અને ગટર/પાણી વેરો",
-        propTaxTitle: "૧. ઘર વેરો (Property Tax - Yearly)",
+        propTaxTitle: "૧. ઘર વેરો (મકાન દીઠ અલગ-અલગ)",
         waterTaxTitle: "૨. ગટર-પાણી વેરો (Water Tax - 533/1)",
         addPropTaxBtn: "ઘર વેરો ઉમેરો",
         addWaterTaxBtn: "ગટર-પાણી વેરો ઉમેરો",
@@ -228,7 +228,7 @@ const TRANSLATIONS = {
 
         // Taxes & Vero Screen
         titleTaxes: "Property Tax & Water/Drainage Tax Logs",
-        propTaxTitle: "1. Yearly Property Tax (Ghar Vero)",
+        propTaxTitle: "1. Property Tax (House-wise)",
         waterTaxTitle: "2. Water & Drainage Tax (533/1)",
         addPropTaxBtn: "Add Property Tax",
         addWaterTaxBtn: "Add Water Tax",
@@ -1222,69 +1222,146 @@ function deleteRentRecord(payId) {
     }
 }
 
-// 3. Taxes & Vero Module Logic
+// 3. Taxes & Vero Module Logic (House-wise Property Tax panels + Water Tax)
 function renderTaxes() {
-    // Render Property Taxes Table
-    const propBody = document.getElementById("proptax-table-body");
-    propBody.innerHTML = "";
+    const lang = appState.lang;
+    const housesGrid = document.getElementById("proptax-houses-grid");
 
-    const sortedProp = [...appState.propertyTaxes].sort((a, b) => new Date(b.datePaid) - new Date(a.datePaid));
-    
-    if (sortedProp.length === 0) {
-        propBody.innerHTML = `<tr><td colspan="7" style="text-align: center;">No property tax logs.</td></tr>`;
-    } else {
-        sortedProp.forEach(t => {
-            const house = appState.houses.find(h => h.id === t.houseId);
-            const houseName = house ? house.name.split(',')[0] : `Ghar ${t.houseId}`;
-            const row = document.createElement("tr");
-            row.innerHTML = `
-                <td><strong>${houseName}</strong></td>
-                <td><code>${t.tenamentNo}</code></td>
-                <td>${t.year}</td>
-                <td>₹${t.amount}</td>
-                <td>${formatDisplayDate(t.datePaid)}</td>
-                <td>${t.note || ""}</td>
-                <td>
-                    <button class="btn btn-secondary btn-sm" onclick="deletePropertyTax('${t.id}')">
-                        <i class="fa-solid fa-trash text-danger"></i>
+    if (housesGrid) {
+        housesGrid.innerHTML = "";
+        appState.houses.forEach(h => {
+            const houseTaxes = appState.propertyTaxes
+                .filter(t => Number(t.houseId) === Number(h.id))
+                .sort((a, b) => new Date(cleanDateString(b.datePaid)) - new Date(cleanDateString(a.datePaid)));
+
+            const totalHouseTax = houseTaxes.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+            const panel = document.createElement("div");
+            panel.className = "dashboard-panel";
+
+            let rowsHtml = "";
+            if (houseTaxes.length === 0) {
+                rowsHtml = `<tr><td colspan="5" style="text-align: center;">${lang === "gu" ? "આ મકાનનો કોઈ ઘર વેરો નથી." : "No property tax logs for this house."}</td></tr>`;
+            } else {
+                houseTaxes.forEach(t => {
+                    rowsHtml += `
+                        <tr>
+                            <td>${t.year}</td>
+                            <td><strong>₹${t.amount}</strong></td>
+                            <td>${formatDisplayDate(t.datePaid)}</td>
+                            <td>${t.note || ""}</td>
+                            <td>
+                                <button class="btn btn-secondary btn-sm" onclick="deletePropertyTax('${t.id}')">
+                                    <i class="fa-solid fa-trash text-danger"></i>
+                                </button>
+                                <button class="btn btn-secondary btn-sm" onclick="openEditPropTaxModal('${t.id}')">
+                                    <i class="fa-solid fa-edit text-info"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+
+            panel.innerHTML = `
+                <div class="panel-header" style="align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+                    <div>
+                        <div class="panel-title" style="font-size: 15px;">
+                            <i class="fa-solid fa-house text-orange"></i>
+                            <span>${h.name}</span>
+                        </div>
+                        <div class="text-muted" style="font-size: 12px; margin-top: 4px;">
+                            ${TRANSLATIONS[lang].thTenament}: <code>${h.tenamentNo || "-"}</code>
+                            &nbsp;|&nbsp;
+                            ${lang === "gu" ? "કુલ:" : "Total:"} <strong>₹${totalHouseTax}</strong>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="openAddPropTaxModal(${Number(h.id)})">
+                        <i class="fa-solid fa-plus"></i> ${lang === "gu" ? "ઉમેરો" : "Add"}
                     </button>
-                    <button class="btn btn-secondary btn-sm" onclick="openEditPropTaxModal('${t.id}')">
-                        <i class="fa-solid fa-edit text-info"></i>
-                    </button>
-                </td>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>${TRANSLATIONS[lang].thPaidYear}</th>
+                                <th>${TRANSLATIONS[lang].thAmount}</th>
+                                <th>${TRANSLATIONS[lang].thDate}</th>
+                                <th>${TRANSLATIONS[lang].thNotes}</th>
+                                <th>${TRANSLATIONS[lang].thAction}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                </div>
             `;
-            propBody.appendChild(row);
+            housesGrid.appendChild(panel);
         });
+    } else {
+        // Fallback if old table markup exists
+        const propBody = document.getElementById("proptax-table-body");
+        if (propBody) {
+            propBody.innerHTML = "";
+            const sortedProp = [...appState.propertyTaxes].sort((a, b) => new Date(cleanDateString(b.datePaid)) - new Date(cleanDateString(a.datePaid)));
+            if (sortedProp.length === 0) {
+                propBody.innerHTML = `<tr><td colspan="7" style="text-align: center;">No property tax logs.</td></tr>`;
+            } else {
+                sortedProp.forEach(t => {
+                    const house = appState.houses.find(h => Number(h.id) === Number(t.houseId));
+                    const houseName = house ? house.name.split(',')[0] : `Ghar ${t.houseId}`;
+                    const row = document.createElement("tr");
+                    row.innerHTML = `
+                        <td><strong>${houseName}</strong></td>
+                        <td><code>${t.tenamentNo}</code></td>
+                        <td>${t.year}</td>
+                        <td>₹${t.amount}</td>
+                        <td>${formatDisplayDate(t.datePaid)}</td>
+                        <td>${t.note || ""}</td>
+                        <td>
+                            <button class="btn btn-secondary btn-sm" onclick="deletePropertyTax('${t.id}')">
+                                <i class="fa-solid fa-trash text-danger"></i>
+                            </button>
+                            <button class="btn btn-secondary btn-sm" onclick="openEditPropTaxModal('${t.id}')">
+                                <i class="fa-solid fa-edit text-info"></i>
+                            </button>
+                        </td>
+                    `;
+                    propBody.appendChild(row);
+                });
+            }
+        }
     }
 
     // Render Water Taxes Table (533/1 Specific)
     const waterBody = document.getElementById("watertax-table-body");
-    waterBody.innerHTML = "";
+    if (waterBody) {
+        waterBody.innerHTML = "";
+        const sortedWater = [...appState.waterTaxes].sort((a, b) => new Date(cleanDateString(b.datePaid)) - new Date(cleanDateString(a.datePaid)));
 
-    const sortedWater = [...appState.waterTaxes].sort((a, b) => new Date(b.datePaid) - new Date(a.datePaid));
-
-    if (sortedWater.length === 0) {
-        waterBody.innerHTML = `<tr><td colspan="6" style="text-align: center;">No water tax logs.</td></tr>`;
-    } else {
-        sortedWater.forEach(w => {
-            const row = document.createElement("tr");
-            row.innerHTML = `
-                <td><code>${w.customerNo}</code></td>
-                <td>${w.year}</td>
-                <td>₹${w.amount}</td>
-                <td>${formatDisplayDate(w.datePaid)}</td>
-                <td>${w.note || ""}</td>
-                <td>
-                    <button class="btn btn-secondary btn-sm" onclick="deleteWaterTax('${w.id}')">
-                        <i class="fa-solid fa-trash text-danger"></i>
-                    </button>
-                    <button class="btn btn-secondary btn-sm" onclick="openEditWaterTaxModal('${w.id}')">
-                        <i class="fa-solid fa-edit text-info"></i>
-                    </button>
-                </td>
-            `;
-            waterBody.appendChild(row);
-        });
+        if (sortedWater.length === 0) {
+            waterBody.innerHTML = `<tr><td colspan="6" style="text-align: center;">${lang === "gu" ? "કોઈ ગટર-પાણી વેરો નથી." : "No water tax logs."}</td></tr>`;
+        } else {
+            sortedWater.forEach(w => {
+                const row = document.createElement("tr");
+                row.innerHTML = `
+                    <td><code>${w.customerNo}</code></td>
+                    <td>${w.year}</td>
+                    <td><strong>₹${w.amount}</strong></td>
+                    <td>${formatDisplayDate(w.datePaid)}</td>
+                    <td>${w.note || ""}</td>
+                    <td>
+                        <button class="btn btn-secondary btn-sm" onclick="deleteWaterTax('${w.id}')">
+                            <i class="fa-solid fa-trash text-danger"></i>
+                        </button>
+                        <button class="btn btn-secondary btn-sm" onclick="openEditWaterTaxModal('${w.id}')">
+                            <i class="fa-solid fa-edit text-info"></i>
+                        </button>
+                    </td>
+                `;
+                waterBody.appendChild(row);
+            });
+        }
     }
 }
 
@@ -2197,12 +2274,19 @@ function handleAddRentSubmit(event) {
 }
 
 // Add Property Tax
-function openAddPropTaxModal() {
+function openAddPropTaxModal(houseId = null) {
     const modal = document.getElementById("modal-add-proptax");
     document.getElementById("proptax-form").reset();
     currentPropTaxEditId = null;
     const today = getTodayDateString();
     document.getElementById("proptax-pay-date").value = today;
+    if (houseId) {
+        document.getElementById("proptax-house-id").value = houseId;
+        const house = appState.houses.find(h => Number(h.id) === Number(houseId));
+        if (house) {
+            document.getElementById("proptax-tenament").value = house.tenamentNo || "";
+        }
+    }
     document.getElementById("modal-add-proptax-title").textContent = TRANSLATIONS[appState.lang].modalAddPropTax;
     modal.classList.add("active");
 }
